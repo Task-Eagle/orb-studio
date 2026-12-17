@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Light Grid Studio</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050507;
+      font-family: 'Inter', sans-serif;
+      color: #f4f4f5;
+    }
+
+    /* Full-viewport canvas wrapper */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000000;
+    }
+
+    #lightCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      transition: filter 0.15s ease-out;
+    }
+
+    /* Dotted grid overlay matching the halftone/matrix aesthetic */
+    #dotGrid {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+      background-image: radial-gradient(circle, rgba(0, 0, 0, 0.72) 2.2px, transparent 2.6px);
+      background-size: 28px 28px;
+      transition: opacity 0.25s ease;
+    }
+
+    /* Custom sleek range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border: none;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
+      cursor: pointer;
+    }
+
+    /* Custom color picker styling */
+    input[type="color"] {
+      -webkit-appearance: none;
+      appearance: none;
+      border: none;
+      width: 100%;
+      height: 30px;
+      border-radius: 8px;
+      cursor: pointer;
+      background: transparent;
+      padding: 0;
+    }
+
+    input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    input[type="color"]::-webkit-color-swatch {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 8px;
+    }
+
+    /* Glass panel scrollbar */
+    .studio-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .studio-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .studio-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+    }
+
+    /* Smooth hide/show transitions */
+    .panel-hidden {
+      opacity: 0;
+      transform: translateX(24px) scale(0.98);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- Main Animated Light Canvas -->
+  <div id="canvas-container">
+    <canvas id="lightCanvas"></canvas>
+  </div>
+
+  <!-- Dotted Grid Overlay -->
+  <div id="dotGrid"></div>
+
+  <!-- Floating Toggle Button (always accessible when controls are hidden) -->
+  <button
+    id="showControlsBtn"
+    title="Show Controls (H)"
+    class="fixed top-4 right-4 z-30 flex items-center gap-2 rounded-full bg-zinc-900/70 px-4 py-2 text-xs font-medium text-white backdrop-blur-md border border-white/15 shadow-lg hover:bg-zinc-800/80 transition-all opacity-0 pointer-events-none"
+  >
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    </svg>
+    Controls
+  </button>
+
+  <!-- Main Glassmorphic Control Panel -->
+  <aside
+    id="controlPanel"
+    class="fixed top-4 right-4 bottom-4 sm:bottom-auto sm:max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] sm:w-80 z-20 flex flex-col rounded-2xl bg-zinc-950/75 backdrop-blur-xl border border-white/15 shadow-2xl transition-all duration-300"
+  >
+    <!-- Header -->
+    <div class="flex items-center justify-between px-4 py-3 border-b border-white/10">
+      <div class="flex items-center gap-2">
+        <span class="h-2.5 w-2.5 rounded-full bg-rose-400 shadow-[0_0_8px_#fb7185]"></span>
+        <h1 class="text-sm font-semibold tracking-tight text-white">Light Grid Studio</h1>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button
+          id="fullscreenBtn"
+          title="Toggle Full Screen (F)"
+          class="rounded-lg p-1.5 text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+        </button>
+        <button
+          id="hidePanelBtn"
+          title="Hide Controls (H)"
+          class="rounded-lg p-1.5 text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Controls Body -->
+    <div class="studio-scroll overflow-y-auto px-4 py-4 space-y-5">
+      <!-- Movement Pattern -->
+      <section class="space-y-2">
+        <label class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Movement</label>
+        <div class="grid grid-cols-2 gap-1.5" id="movementButtons">
+          <button data-mode="drift" class="mode-btn rounded-lg px-2.5 py-2 text-xs font-medium bg-white/15 text-white border border-white/25 transition-all">Drift</button>
+          <button data-mode="orbit" class="mode-btn rounded-lg px-2.5 py-2 text-xs font-medium bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 transition-all">Orbit</button>
+          <button data-mode="wave" class="mode-btn rounded-lg px-2.5 py-2 text-xs font-medium bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 transition-all">Wave</button>
+          <button data-mode="follow" class="mode-btn rounded-lg px-2.5 py-2 text-xs font-medium bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 transition-all">Mouse Follow</button>
+        </div>
+      </section>
+
+      <!-- Sliders: Speed, Brightness, Blur, Size -->
+      <section class="space-y-3.5">
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-xs">
+            <span class="text-zinc-300">Speed</span>
+            <span id="speedVal" class="text-zinc-400 tabular-nums">1.0x</span>
+          </div>
+          <input id="speedSlider" type="range" min="0" max="3" step="0.1" value="1" />
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-xs">
+            <span class="text-zinc-300">Brightness</span>
+            <span id="brightnessVal" class="text-zinc-400 tabular-nums">100%</span>
+          </div>
+          <input id="brightnessSlider" type="range" min="0.3" max="2.0" step="0.05" value="1.0" />
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-xs">
+            <span class="text-zinc-300">Blur</span>
+            <span id="blurVal" class="text-zinc-400 tabular-nums">40px</span>
+          </div>
+          <input id="blurSlider" type="range" min="0" max="120" step="2" value="40" />
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-xs">
+            <span class="text-zinc-300">Light Size</span>
+            <span id="sizeVal" class="text-zinc-400 tabular-nums">100%</span>
+          </div>
+          <input id="sizeSlider" type="range" min="0.4" max="2.0" step="0.05" value="1.0" />
+        </div>
+      </section>
+
+      <!-- Dotted Grid Options -->
+      <section class="space-y-3 pt-2 border-t border-white/10">
+        <div class="flex items-center justify-between">
+          <label for="gridToggle" class="text-xs font-medium text-zinc-200 cursor-pointer">Show Dotted Grid</label>
+          <button
+            id="gridToggle"
+            role="switch"
+            aria-checked="true"
+            class="relative inline-flex h-5 w-9 items-center rounded-full bg-rose-500 transition-colors"
+          >
+            <span class="inline-block h-3.5 w-3.5 transform translate-x-4 rounded-full bg-white transition-transform"></span>
+          </button>
+        </div>
+
+        <div id="gridSettings" class="space-y-3">
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <span class="text-zinc-400">Grid Spacing</span>
+              <span id="gridSizeVal" class="text-zinc-400 tabular-nums">28px</span>
+            </div>
+            <input id="gridSizeSlider" type="range" min="14" max="60" step="2" value="28" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Color Palette -->
+      <section class="space-y-2.5 pt-2 border-t border-white/10">
+        <label class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Colors</label>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="space-y-1">
+            <input id="color1" type="color" value="#e06a78" />
+            <div class="text-[10px] text-center text-zinc-400">Primary</div>
+          </div>
+          <div class="space-y-1">
+            <input id="color2" type="color" value="#7c3e9e" />
+            <div class="text-[10px] text-center text-zinc-400">Secondary</div>
+          </div>
+          <div class="space-y-1">
+            <input id="color3" type="color" value="#4a4096" />
+            <div class="text-[10px] text-center text-zinc-400">Accent</div>
+          </div>
+        </div>
+
+        <!-- Quick Presets -->
+        <div class="flex flex-wrap gap-1.5 pt-1">
+          <button data-palette='["#e06a78","#7c3e9e","#4a4096"]' class="preset-btn flex items-center gap-1.5 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 px-2.5 py-1 text-[11px] text-zinc-200 transition-colors">
+            <span class="flex -space-x-1">
+              <span class="h-2.5 w-2.5 rounded-full bg-[#e06a78]"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-[#7c3e9e]"></span>
+            </span>
+            Plum
+          </button>
+          <button data-palette='["#ff6b35","#9b2226","#3d348b"]' class="preset-btn flex items-center gap-1.5 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 px-2.5 py-1 text-[11px] text-zinc-200 transition-colors">
+            <span class="flex -space-x-1">
+              <span class="h-2.5 w-2.5 rounded-full bg-[#ff6b35]"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-[#3d348b]"></span>
+            </span>
+            Sunset
+          </button>
+          <button data-palette='["#06d6a0","#118ab2","#073b4c"]' class="preset-btn flex items-center gap-1.5 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 px-2.5 py-1 text-[11px] text-zinc-200 transition-colors">
+            <span class="flex -space-x-1">
+              <span class="h-2.5 w-2.5 rounded-full bg-[#06d6a0]"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-[#118ab2]"></span>
+            </span>
+            Aurora
+          </button>
+          <button data-palette='["#f72585","#7209b7","#3a0ca3"]' class="preset-btn flex items-center gap-1.5 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 px-2.5 py-1 text-[11px] text-zinc-200 transition-colors">
+            <span class="flex -space-x-1">
+              <span class="h-2.5 w-2.5 rounded-full bg-[#f72585]"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-[#3a0ca3]"></span>
+            </span>
+            Neon
+          </button>
+        </div>
+      </section>
+
+      <!-- Action Footer -->
+      <div class="pt-2 border-t border-white/10 flex gap-2">
+        <button
+          id="fullscreenHideBtn"
+          class="flex-1 rounded-xl bg-white text-zinc-950 font-medium text-xs py-2.5 hover:bg-zinc-200 transition-colors"
+        >
+          Full Screen &amp; Hide UI
+        </button>
+      </div>
+      <p class="text-[10px] text-center text-zinc-500">
+        Shortcuts: <kbd class="px-1 py-0.5 rounded bg-white/10 text-zinc-300">H</kbd> hide UI &bull; <kbd class="px-1 py-0.5 rounded bg-white/10 text-zinc-300">F</kbd> fullscreen
+      </p>
+    </div>
+  </aside>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('lightCanvas');
+      const ctx = canvas.getContext('2d');
+      const dotGrid = document.getElementById('dotGrid');
+
+      // Studio State
+      const state = {
+        mode: 'drift',
+        speed: 1.0,
+        brightness: 1.0,
+        blur: 40,
+        size: 1.0,
+        showGrid: true,
+        gridSize: 28,
+        colors: ['#e06a78', '#7c3e9e', '#4a4096'],
+        controlsVisible: true,
+        mouse: { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5, active: false }
+      };
+
+      // Orbs representing soft light sources
+      const orbs = [
+        { phaseX: 0.2, phaseY: 1.1, freqX: 0.45, freqY: 0.35, baseRadius: 0.48, colorIdx: 0 },
+        { phaseX: 2.1, phaseY: 0.4, freqX: 0.32, freqY: 0.48, baseRadius: 0.44, colorIdx: 1 },
+        { phaseX: 4.0, phaseY: 2.8, freqX: 0.28, freqY: 0.38, baseRadius: 0.40, colorIdx: 2 },
+        { phaseX: 1.5, phaseY: 4.5, freqX: 0.38, freqY: 0.26, baseRadius: 0.36, colorIdx: 0 }
+      ];
+
+      let width = 0;
+      let height = 0;
+      let time = 0;
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function applyCanvasFilters() {
+        canvas.style.filter = `blur(${state.blur}px) brightness(${state.brightness})`;
+      }
+
+      function applyGridStyle() {
+        dotGrid.style.opacity = state.showGrid ? '1' : '0';
+        dotGrid.style.backgroundSize = `${state.gridSize}px ${state.gridSize}px`;
+        const dotRadius = Math.max(1.4, state.gridSize * 0.085);
+        dotGrid.style.backgroundImage = `radial-gradient(circle, rgba(0, 0, 0, 0.72) ${dotRadius}px, transparent ${dotRadius + 0.5}px)`;
+      }
+
+      function hexToRgba(hex, alpha) {
+        const clean = hex.replace('#', '');
+        const r = parseInt(clean.substring(0, 2), 16);
+        const g = parseInt(clean.substring(2, 4), 16);
+        const b = parseInt(clean.substring(4, 6), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      function getOrbPosition(orb, index, t) {
+        const cx = width * 0.5;
+        const cy = height * 0.5;
+        const minDim = Math.min(width, height);
+
+        if (state.mode === 'orbit') {
+          const angle = t * (0.5 + index * 0.12) + orb.phaseX;
+          const rx = width * (0.24 + (index % 2) * 0.1);
+          const ry = height * (0.22 + ((index + 1) % 2) * 0.1);
+          return { x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry };
+        }
+
+        if (state.mode === 'wave') {
+          const spread = width / (orbs.length - 0.5);
+          const x = ((t * 45 + index * spread) % (width + minDim * 0.6)) - minDim * 0.3;
+          const y = cy + Math.sin(t * 1.1 + orb.phaseY) * (height * 0.28);
+          return { x, y };
+        }
+
+        if (state.mode === 'follow') {
+          const targetX = state.mouse.x + Math.cos(t * 0.8 + orb.phaseX) * (minDim * 0.18);
+          const targetY = state.mouse.y + Math.sin(t * 0.8 + orb.phaseY) * (minDim * 0.18);
+          return { x: targetX, y: targetY };
+        }
+
+        // Default: organic smooth drift
+        return {
+          x: cx + Math.sin(t * orb.freqX + orb.phaseX) * (width * 0.38),
+          y: cy + Math.cos(t * orb.freqY + orb.phaseY) * (height * 0.34)
+        };
+      }
+
+      function render() {
+        time += 0.012 * state.speed;
+
+        // Deep black background base
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+
+        // Luminous additive blending for overlapping lights
+        ctx.globalCompositeOperation = 'screen';
+
+        const minDim = Math.min(width, height);
+        const maxDim = Math.max(width, height);
+        const scaleBase = (minDim * 0.65 + maxDim * 0.35);
+
+        orbs.forEach((orb, idx) => {
+          const pos = getOrbPosition(orb, idx, time);
+          const radius = scaleBase * orb.baseRadius * state.size;
+          const color = state.colors[orb.colorIdx];
+
+          const grad = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, radius);
+          grad.addColorStop(0, hexToRgba(color, 0.92));
+          grad.addColorStop(0.42, hexToRgba(color, 0.45));
+          grad.addColorStop(1, hexToRgba(color, 0));
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, radius, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        requestAnimationFrame(render);
+      }
+
+      // UI Element Bindings
+      const controlPanel = document.getElementById('controlPanel');
+      const showControlsBtn = document.getElementById('showControlsBtn');
+      const hidePanelBtn = document.getElementById('hidePanelBtn');
+      const fullscreenBtn = document.getElementById('fullscreenBtn');
+      const fullscreenHideBtn = document.getElementById('fullscreenHideBtn');
+
+      function setControlsVisible(visible) {
+        state.controlsVisible = visible;
+        if (visible) {
+          controlPanel.classList.remove('panel-hidden');
+          showControlsBtn.classList.add('opacity-0', 'pointer-events-none');
+        } else {
+          controlPanel.classList.add('panel-hidden');
+          showControlsBtn.classList.remove('opacity-0', 'pointer-events-none');
+        }
+      }
+
+      function toggleFullscreen() {
+        try {
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen();
+          } else {
+            document.exitFullscreen();
+          }
+        } catch (err) {
+          // Gracefully ignore if browser/iframe blocks fullscreen
+        }
+      }
+
+      hidePanelBtn.addEventListener('click', () => setControlsVisible(false));
+      showControlsBtn.addEventListener('click', () => setControlsVisible(true));
+      fullscreenBtn.addEventListener('click', toggleFullscreen);
+      fullscreenHideBtn.addEventListener('click', () => {
+        setControlsVisible(false);
+        if (!document.fullscreenElement) {
+          toggleFullscreen();
+        }
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        const key = e.key.toLowerCase();
+        if (key === 'h') setControlsVisible(!state.controlsVisible);
+        if (key === 'f') toggleFullscreen();
+      });
+
+      // Movement mode buttons
+      const modeButtons = document.querySelectorAll('.mode-btn');
+      modeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mode = btn.dataset.mode;
+          modeButtons.forEach((b) => {
+            const active = b === btn;
+            b.className = active
+              ? 'mode-btn rounded-lg px-2.5 py-2 text-xs font-medium bg-white/15 text-white border border-white/25 transition-all'
+              : 'mode-btn rounded-lg px-2.5 py-2 text-xs font-medium bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 transition-all';
+          });
+        });
+      });
+
+      // Sliders
+      document.getElementById('speedSlider').addEventListener('input', (e) => {
+        state.speed = parseFloat(e.target.value);
+        document.getElementById('speedVal').textContent = `${state.speed.toFixed(1)}x`;
+      });
+
+      document.getElementById('brightnessSlider').addEventListener('input', (e) => {
+        state.brightness = parseFloat(e.target.value);
+        document.getElementById('brightnessVal').textContent = `${Math.round(state.brightness * 100)}%`;
+        applyCanvasFilters();
+      });
+
+      document.getElementById('blurSlider').addEventListener('input', (e) => {
+        state.blur = parseInt(e.target.value, 10);
+        document.getElementById('blurVal').textContent = `${state.blur}px`;
+        applyCanvasFilters();
+      });
+
+      document.getElementById('sizeSlider').addEventListener('input', (e) => {
+        state.size = parseFloat(e.target.value);
+        document.getElementById('sizeVal').textContent = `${Math.round(state.size * 100)}%`;
+      });
+
+      // Dotted Grid toggle & spacing
+      const gridToggle = document.getElementById('gridToggle');
+      const gridSettings = document.getElementById('gridSettings');
+      gridToggle.addEventListener('click', () => {
+        state.showGrid = !state.showGrid;
+        gridToggle.setAttribute('aria-checked', state.showGrid);
+        gridToggle.className = state.showGrid
+          ? 'relative inline-flex h-5 w-9 items-center rounded-full bg-rose-500 transition-colors'
+          : 'relative inline-flex h-5 w-9 items-center rounded-full bg-zinc-700 transition-colors';
+        gridToggle.firstElementChild.className = state.showGrid
+          ? 'inline-block h-3.5 w-3.5 transform translate-x-4 rounded-full bg-white transition-transform'
+          : 'inline-block h-3.5 w-3.5 transform translate-x-1 rounded-full bg-white transition-transform';
+        gridSettings.style.opacity = state.showGrid ? '1' : '0.35';
+        gridSettings.style.pointerEvents = state.showGrid ? 'auto' : 'none';
+        applyGridStyle();
+      });
+
+      document.getElementById('gridSizeSlider').addEventListener('input', (e) => {
+        state.gridSize = parseInt(e.target.value, 10);
+        document.getElementById('gridSizeVal').textContent = `${state.gridSize}px`;
+        applyGridStyle();
+      });
+
+      // Color pickers
+      const colorInputs = [
+        document.getElementById('color1'),
+        document.getElementById('color2'),
+        document.getElementById('color3')
+      ];
+      colorInputs.forEach((input, idx) => {
+        input.addEventListener('input', (e) => {
+          state.colors[idx] = e.target.value;
+        });
+      });
+
+      // Color presets
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const palette = JSON.parse(btn.dataset.palette);
+          palette.forEach((hex, idx) => {
+            state.colors[idx] = hex;
+            colorInputs[idx].value = hex;
+          });
+        });
+      });
+
+      // Mouse / Touch tracking for "Mouse Follow" mode
+      const updatePointer = (x, y) => {
+        state.mouse.x = x;
+        state.mouse.y = y;
+      };
+      window.addEventListener('mousemove', (e) => updatePointer(e.clientX, e.clientY));
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches[0]) updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // Initialize
+      window.onload = function () {
+        resizeCanvas();
+        applyCanvasFilters();
+        applyGridStyle();
+        render();
+      };
+    })();
+  </script>
+</body>
+</html>
